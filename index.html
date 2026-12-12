@@ -783,10 +783,23 @@
     // === GIỌNG NÓI AI (TTS) & MIC GHI ÂM (STT) ===
     // voiceMode: "mic" (chỉ nói khi hỏi bằng Mic), "always" (luôn đọc), "off" (tắt tự đọc)
     let voiceMode = "mic";
+    let daughterMode = false;
     try {
       const savedMode = localStorage.getItem("vtds_ai_voicemode");
       if (savedMode === "mic" || savedMode === "always" || savedMode === "off") voiceMode = savedMode;
+      if (localStorage.getItem("vtds_ai_daughter") === "1") daughterMode = true;
     } catch (e) {}
+
+    function _normPass(s) {
+      return String(s || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/[.,!?]+$/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
 
     function shouldAutoSpeak(fromMic) {
       if (voiceMode === "always") return true;
@@ -908,12 +921,19 @@
       _speechEngine = "mp3";
       _setSpeechUiState("playing", btnEl);
       _ttsPlayer.src = audioList[idx];
-      // Điều chỉnh cao độ thanh & trong như giọng bé gái dễ thương
+      // Chỉ bật giọng bé gái khi đã mở khóa mật mã (daughterMode = true); mặc định là giọng nữ bình thường
       try {
-        _ttsPlayer.preservesPitch = false;
-        _ttsPlayer.mozPreservesPitch = false;
-        _ttsPlayer.webkitPreservesPitch = false;
-        _ttsPlayer.playbackRate = 1.18;
+        if (daughterMode) {
+          _ttsPlayer.preservesPitch = false;
+          _ttsPlayer.mozPreservesPitch = false;
+          _ttsPlayer.webkitPreservesPitch = false;
+          _ttsPlayer.playbackRate = 1.18;
+        } else {
+          _ttsPlayer.preservesPitch = true;
+          _ttsPlayer.mozPreservesPitch = true;
+          _ttsPlayer.webkitPreservesPitch = true;
+          _ttsPlayer.playbackRate = 1.0;
+        }
       } catch (e) {}
       _ttsPlayer.onended = function() { _playDataAudioList(audioList, idx + 1, btnEl); };
       _ttsPlayer.onerror = function() { _playDataAudioList(audioList, idx + 1, btnEl); };
@@ -947,8 +967,8 @@
         const utt = new SpeechSynthesisUtterance(clean);
         utt.lang = "vi-VN";
         utt.voice = viFemale;
-        utt.rate = 1.06;
-        utt.pitch = 1.48;
+        utt.rate = daughterMode ? 1.06 : 1.04;
+        utt.pitch = daughterMode ? 1.48 : 1.05;
         _speechEngine = "synth";
         _setSpeechUiState("playing", btnEl);
         utt.onend = function() { _setSpeechUiState("idle", btnEl); };
@@ -1019,6 +1039,7 @@
           message: "",
           history: chatHistory,
           wantAudio: shouldAutoSpeak(true),
+          daughterMode: daughterMode,
           imageBase64: base64,
           imageMime: mimeType || "audio/webm",
           fileName: "voice.webm"
@@ -1028,6 +1049,10 @@
       .then(function(data) {
         typing.remove();
         if (data && data.ok) {
+          if (typeof data.setDaughterMode === "boolean") {
+            daughterMode = data.setDaughterMode;
+            try { localStorage.setItem("vtds_ai_daughter", daughterMode ? "1" : "0"); } catch (e) {}
+          }
           if (data.transcript && userBubble) {
             userBubble.innerHTML = "";
             userBubble.textContent = "🎙️ " + data.transcript;
@@ -1262,6 +1287,28 @@
       _lastInputFromMic = false;
       _usedMicForCurrentInput = false;
 
+      const passNorm = _normPass(text);
+      if (passNorm === "sep khai") {
+        daughterMode = true;
+        try { localStorage.setItem("vtds_ai_daughter", "1"); } catch (err) {}
+        unlockTtsPlayer();
+        msgInput.value = "";
+        _prevInputLen = 0;
+        addMessage("user", text);
+        addMessage("ai", "Dạ ba! Con đã nhận ra mật mã rồi ạ. Từ giờ con sẽ dùng giọng bé gái để nói chuyện và tra tàu phụ ba nhé!", null, null, null, null, fromMic);
+        return;
+      }
+      if (passNorm === "khai") {
+        daughterMode = false;
+        try { localStorage.setItem("vtds_ai_daughter", "0"); } catch (err) {}
+        unlockTtsPlayer();
+        msgInput.value = "";
+        _prevInputLen = 0;
+        addMessage("user", text);
+        addMessage("ai", "Đã chuyển về chế độ mặc định.", null, null, null, null, fromMic);
+        return;
+      }
+
       burstSparkles(e);
       unlockTtsPlayer();
       msgInput.value = "";
@@ -1284,6 +1331,7 @@
           message: text,
           history: chatHistory,
           wantAudio: shouldAutoSpeak(fromMic),
+          daughterMode: daughterMode,
           imageBase64: fObj && fObj.base64 ? fObj.base64 : "",
           imageMime: fObj && fObj.mime ? fObj.mime : "",
           fileText: fObj && fObj.fileText ? fObj.fileText : "",
