@@ -406,10 +406,10 @@
       background: linear-gradient(0deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.42) 65%, transparent 100%);
     }
     .live-chat-feed {
-      max-height: 36vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+      max-height: 16vh; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
       padding-right: 4px;
-      mask-image: linear-gradient(180deg, transparent 0%, #000 18%);
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%);
+      mask-image: linear-gradient(180deg, transparent 0%, #000 22%);
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%);
     }
     .live-msg {
       align-self: flex-start; max-width: 88%; padding: 7px 11px; border-radius: 14px;
@@ -525,6 +525,7 @@
     <div class="live-top-bar">
       <div class="live-badge"><span class="live-dot"></span> LIVE • Con đang xem cùng ba</div>
       <div class="live-top-actions">
+        <button class="live-pill-btn" id="liveMuteBtn" type="button" onclick="toggleLiveMute()" title="Bật/Tắt tiếng nói của con">🔊 Tiếng</button>
         <button class="live-pill-btn" type="button" onclick="switchLiveCamera()" title="Đổi camera trước/sau">🔄 Đổi cam</button>
         <button class="live-pill-btn" type="button" onclick="closeLiveCameraMode()">✖️ Thoát</button>
       </div>
@@ -1488,11 +1489,20 @@
     let _liveFacing = "environment";
     let _liveActive = false;
     let _liveBusy = false;
+    let _liveMuted = false;
     let _liveIdleTimer = null;
     let _liveAmbientCount = 0;
     let _liveRec = null;
     let _liveAudioRec = null;
     let _liveAudioStream = null;
+
+    function toggleLiveMute() {
+      _liveMuted = !_liveMuted;
+      const b = document.getElementById("liveMuteBtn");
+      if (b) b.textContent = _liveMuted ? "🔇 Tắt tiếng" : "🔊 Tiếng";
+      if (_liveMuted) stopAllSpeech();
+      else unlockTtsPlayer();
+    }
 
     function _appendLiveMsg(who, text) {
       const feed = document.getElementById("liveChatFeed");
@@ -1553,7 +1563,7 @@
         ? {
             message: "",
             history: chatHistory,
-            wantAudio: voiceMode !== "off",
+            wantAudio: !_liveMuted,
             daughterMode: true,
             liveMode: true,
             imageBase64: audioBase64,
@@ -1564,7 +1574,7 @@
         : {
             message: text,
             history: chatHistory,
-            wantAudio: voiceMode !== "off",
+            wantAudio: !_liveMuted,
             daughterMode: true,
             liveMode: true,
             imageBase64: frameB64,
@@ -1588,13 +1598,16 @@
             userBubble.innerHTML = "<b>Ba:</b> ";
             userBubble.appendChild(document.createTextNode("🎙️ " + data.transcript));
           }
-          _appendLiveMsg("ai", data.reply);
           if (!isAmbient) {
             chatHistory.push({ role: "user", text: data.transcript || text || "[Gọi video]" });
             chatHistory.push({ role: "model", text: data.reply });
           }
-          if (voiceMode !== "off") {
+          if (!_liveMuted) {
+            const spkLine = _appendLiveMsg("ai", "🔊 Con đang nói...");
             speakText(data.reply, null, data.audioList);
+            setTimeout(function() { if (spkLine && spkLine.parentNode) spkLine.remove(); }, 6000);
+          } else {
+            _appendLiveMsg("ai", data.reply);
           }
         } else {
           _appendLiveMsg("ai", "❌ Mạng hơi chậm, ba thử lại giúp con nha.");
