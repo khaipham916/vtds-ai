@@ -394,7 +394,9 @@
       <span>❄️ Merry Christmas • Đọc Sheet + Tra nóng VTDS 24/24</span>
     </div>
     <div class="hdr-actions">
-      <button class="clear-btn" id="voiceToggleBtn" onclick="toggleAutoSpeak()" title="Bật/Tắt AI tự đọc giọng nói">🔊 Đọc: Bật</button>
+      <button class="clear-btn" id="pauseSpeechBtn" onclick="togglePauseSpeech()" style="display:none;" title="Tạm dừng / Đọc tiếp">⏸️ Tạm dừng</button>
+      <button class="clear-btn" id="stopSpeechBtn" onclick="stopAllSpeech()" style="display:none;" title="Dừng đọc hẳn">⏹️</button>
+      <button class="clear-btn" id="voiceToggleBtn" onclick="toggleAutoSpeak()" title="Đổi chế độ đọc: Chỉ Mic mới nói / Luôn đọc / Tắt đọc">🎙️ Mic mới nói</button>
       <button class="clear-btn" onclick="clearChat()">🧹 Xóa</button>
     </div>
   </div>
@@ -679,7 +681,7 @@
       } catch (e) {}
     }, 10000);
 
-    function addMessage(role, text, imgDataUrl, actions, suggestions, audioList) {
+    function addMessage(role, text, imgDataUrl, actions, suggestions, audioList, fromMic) {
       const div = document.createElement("div");
       div.className = "msg " + (role === "user" ? "user" : "ai");
       if (role === "user") {
@@ -748,6 +750,10 @@
         spk.className = "speak-btn";
         spk.textContent = "🔊 Nghe";
         spk.onclick = function() {
+          if (_activeSpeakBtn === spk && (_speechState === "playing" || _speechState === "paused")) {
+            togglePauseSpeech();
+            return;
+          }
           unlockTtsPlayer();
           speakText(text, spk, audioList);
         };
@@ -770,19 +776,30 @@
       }
 
       chatBox.scrollTop = chatBox.scrollHeight;
-      if (role === "ai" && autoSpeak) speakText(text, div.querySelector(".speak-btn"), audioList);
+      if (role === "ai" && shouldAutoSpeak(!!fromMic)) speakText(text, div.querySelector(".speak-btn"), audioList);
       return div;
     }
 
     // === GIỌNG NÓI AI (TTS) & MIC GHI ÂM (STT) ===
-    let autoSpeak = true;
+    // voiceMode: "mic" (chỉ nói khi hỏi bằng Mic), "always" (luôn đọc), "off" (tắt tự đọc)
+    let voiceMode = "mic";
     try {
-      const savedSpk = localStorage.getItem("vtds_ai_autospeak");
-      if (savedSpk === "0") autoSpeak = false;
+      const savedMode = localStorage.getItem("vtds_ai_voicemode");
+      if (savedMode === "mic" || savedMode === "always" || savedMode === "off") voiceMode = savedMode;
     } catch (e) {}
+
+    function shouldAutoSpeak(fromMic) {
+      if (voiceMode === "always") return true;
+      if (voiceMode === "mic") return !!fromMic;
+      return false;
+    }
+
     function syncVoiceBtn() {
       const b = document.getElementById("voiceToggleBtn");
-      if (b) b.textContent = autoSpeak ? "🔊 Đọc: Bật" : "🔇 Đọc: Tắt";
+      if (!b) return;
+      if (voiceMode === "mic") b.textContent = "🎙️ Mic mới nói";
+      else if (voiceMode === "always") b.textContent = "🔊 Luôn đọc";
+      else b.textContent = "🔇 Tắt đọc";
     }
     syncVoiceBtn();
 
@@ -792,6 +809,9 @@
     let _audioQueueStop = false;
     let _activeSpeakBtn = null;
     let _cachedVoices = [];
+    let _speechState = "idle"; // "idle" | "playing" | "paused"
+    let _speechEngine = "";    // "mp3" | "synth"
+    let _lastInputFromMic = false;
 
     if ("speechSynthesis" in window) {
       try {
@@ -800,6 +820,51 @@
           _cachedVoices = window.speechSynthesis.getVoices() || [];
         };
       } catch (e) {}
+    }
+
+    function _setSpeechUiState(state, btnEl) {
+      _speechState = state;
+      const pBtn = document.getElementById("pauseSpeechBtn");
+      const sBtn = document.getElementById("stopSpeechBtn");
+      if (state === "idle") {
+        if (pBtn) pBtn.style.display = "none";
+        if (sBtn) sBtn.style.display = "none";
+        if (_activeSpeakBtn) { _activeSpeakBtn.textContent = "🔊 Nghe"; _activeSpeakBtn = null; }
+        if (btnEl) btnEl.textContent = "🔊 Nghe";
+        _speechEngine = "";
+        return;
+      }
+      if (pBtn) {
+        pBtn.style.display = "inline-block";
+        pBtn.textContent = (state === "paused") ? "▶️ Đọc tiếp" : "⏸️ Tạm dừng";
+      }
+      if (sBtn) sBtn.style.display = "inline-block";
+      if (btnEl) {
+        _activeSpeakBtn = btnEl;
+        btnEl.textContent = (state === "paused") ? "▶️ Đọc tiếp" : "⏸️ Tạm dừng";
+      }
+    }
+
+    function togglePauseSpeech() {
+      if (_speechState === "idle") return;
+      if (_speechEngine === "mp3") {
+        if (_speechState === "playing") {
+          try { _ttsPlayer.pause(); } catch (e) {}
+          _setSpeechUiState("paused", _activeSpeakBtn);
+        } else {
+          const p = _ttsPlayer.play();
+          if (p && typeof p.catch === "function") p.catch(function() {});
+          _setSpeechUiState("playing", _activeSpeakBtn);
+        }
+      } else if (_speechEngine === "synth" && "speechSynthesis" in window) {
+        if (_speechState === "playing") {
+          try { window.speechSynthesis.pause(); } catch (e) {}
+          _setSpeechUiState("paused", _activeSpeakBtn);
+        } else {
+          try { window.speechSynthesis.resume(); } catch (e) {}
+          _setSpeechUiState("playing", _activeSpeakBtn);
+        }
+      }
     }
 
     function unlockTtsPlayer() {
@@ -820,34 +885,34 @@
     function stopAllSpeech() {
       _audioQueueStop = true;
       try { _ttsPlayer.pause(); _ttsPlayer.removeAttribute("src"); } catch (e) {}
-      if (_activeSpeakBtn) { _activeSpeakBtn.textContent = "🔊 Nghe"; _activeSpeakBtn = null; }
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      _setSpeechUiState("idle", _activeSpeakBtn);
     }
 
     function toggleAutoSpeak() {
-      autoSpeak = !autoSpeak;
-      try { localStorage.setItem("vtds_ai_autospeak", autoSpeak ? "1" : "0"); } catch (e) {}
-      if (!autoSpeak) stopAllSpeech();
+      if (voiceMode === "mic") voiceMode = "always";
+      else if (voiceMode === "always") voiceMode = "off";
+      else voiceMode = "mic";
+      try { localStorage.setItem("vtds_ai_voicemode", voiceMode); } catch (e) {}
+      if (voiceMode === "off") stopAllSpeech();
       else unlockTtsPlayer();
       syncVoiceBtn();
     }
 
     function _playDataAudioList(audioList, idx, btnEl) {
       if (_audioQueueStop || !Array.isArray(audioList) || idx >= audioList.length) {
-        if (btnEl) btnEl.textContent = "🔊 Nghe";
-        if (_activeSpeakBtn === btnEl) _activeSpeakBtn = null;
+        _setSpeechUiState("idle", btnEl);
         return;
       }
-      if (btnEl) {
-        btnEl.textContent = "🔊 Đang đọc...";
-        _activeSpeakBtn = btnEl;
-      }
+      _speechEngine = "mp3";
+      _setSpeechUiState("playing", btnEl);
       _ttsPlayer.src = audioList[idx];
       _ttsPlayer.onended = function() { _playDataAudioList(audioList, idx + 1, btnEl); };
       _ttsPlayer.onerror = function() { _playDataAudioList(audioList, idx + 1, btnEl); };
       const p = _ttsPlayer.play();
       if (p && typeof p.catch === "function") {
         p.catch(function() {
+          _setSpeechUiState("idle", btnEl);
           if (btnEl) btnEl.textContent = "🔊 Bấm để nghe";
         });
       }
@@ -876,8 +941,10 @@
         utt.voice = viFemale;
         utt.rate = 1.04;
         utt.pitch = 1.05;
-        if (btnEl) { btnEl.textContent = "🔊 Đang đọc..."; _activeSpeakBtn = btnEl; }
-        utt.onend = function() { if (btnEl) btnEl.textContent = "🔊 Nghe"; };
+        _speechEngine = "synth";
+        _setSpeechUiState("playing", btnEl);
+        utt.onend = function() { _setSpeechUiState("idle", btnEl); };
+        utt.onerror = function() { _setSpeechUiState("idle", btnEl); };
         window.speechSynthesis.speak(utt);
         return;
       }
@@ -901,10 +968,12 @@
         if (d && d.ok && Array.isArray(d.audioList) && d.audioList.length > 0) {
           _playDataAudioList(d.audioList, 0, btnEl);
         } else {
+          _setSpeechUiState("idle", btnEl);
           if (btnEl) btnEl.textContent = "🔇 Không tải được tiếng";
         }
       })
       .catch(function() {
+        _setSpeechUiState("idle", btnEl);
         if (btnEl) btnEl.textContent = "🔇 Lỗi mạng âm thanh";
       });
     }
@@ -941,7 +1010,7 @@
         body: JSON.stringify({
           message: "",
           history: chatHistory,
-          wantAudio: autoSpeak,
+          wantAudio: shouldAutoSpeak(true),
           imageBase64: base64,
           imageMime: mimeType || "audio/webm",
           fileName: "voice.webm"
@@ -955,7 +1024,7 @@
             userBubble.innerHTML = "";
             userBubble.textContent = "🎙️ " + data.transcript;
           }
-          addMessage("ai", data.reply, null, data.actions, data.suggestions, data.audioList);
+          addMessage("ai", data.reply, null, data.actions, data.suggestions, data.audioList, true);
           chatHistory.push({ role: "user", text: data.transcript || "[Người dùng nói qua Mic]" });
           chatHistory.push({ role: "model", text: data.reply });
         } else {
@@ -1098,7 +1167,10 @@
           }
           micBtn.classList.remove("recording");
           msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
-          if (msgInput.value.trim()) sendMsg();
+          if (msgInput.value.trim()) {
+            _lastInputFromMic = true;
+            sendMsg();
+          }
         };
         try {
           rec.start();
@@ -1144,6 +1216,9 @@
         return;
       }
 
+      const fromMic = _lastInputFromMic;
+      _lastInputFromMic = false;
+
       burstSparkles(e);
       unlockTtsPlayer();
       msgInput.value = "";
@@ -1164,7 +1239,7 @@
         body: JSON.stringify({
           message: text,
           history: chatHistory,
-          wantAudio: autoSpeak,
+          wantAudio: shouldAutoSpeak(fromMic),
           imageBase64: fObj && fObj.base64 ? fObj.base64 : "",
           imageMime: fObj && fObj.mime ? fObj.mime : "",
           fileText: fObj && fObj.fileText ? fObj.fileText : "",
@@ -1175,7 +1250,7 @@
       .then(function(data) {
         typing.remove();
         if (data && data.ok) {
-          addMessage("ai", data.reply, null, data.actions, data.suggestions, data.audioList);
+          addMessage("ai", data.reply, null, data.actions, data.suggestions, data.audioList, fromMic);
           chatHistory.push({ role: "user", text: text || "[Người dùng gửi tệp]" });
           chatHistory.push({ role: "model", text: data.reply });
         } else {
