@@ -548,10 +548,10 @@
       if (season !== "winter") document.body.classList.add("season-" + season);
 
       const vnNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
-      const aiAge = vnNow.getFullYear() - 2026;
+      const aiAge = Math.max(0, vnNow.getFullYear() - 2026 - (((vnNow.getMonth() + 1) < 12 || ((vnNow.getMonth() + 1) === 12 && vnNow.getDate() < 12)) ? 1 : 0));
       const bdaySub = aiAge >= 1
         ? ("🎉 Sinh nhật 12/12 • Trợ lý AI tròn " + aiAge + " tuổi 🥳")
-        : "🎉 Sinh nhật 12/12/2026 • Ngày sinh đầu tiên 🥳";
+        : "🎉 Sinh nhật 12/12/2026 • Đang 0 tuổi (mới chào đời) 🥳";
 
       const cfg = {
         tet: {
