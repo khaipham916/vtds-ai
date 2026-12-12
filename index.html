@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    body {
+      margin: 0; padding: 0;
+      background: radial-gradient(circle at 82% 16%, #1e4278 0%, #0f2447 45%, #071327 100%);
+      display: flex; flex-direction: column; height: 100vh; color: #f8fafc;
+      overflow: hidden; position: relative;
+    }
+
+    /* Cực quang & Trăng tròn mùa đông phía sau toàn khung chat */
+    .winter-bg {
+      position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0;
+    }
+    .aurora {
+      position: absolute; top: -15%; left: -20%; width: 140%; height: 60%;
+      background: radial-gradient(ellipse at 35% 40%, rgba(16, 185, 129, 0.18), transparent 60%),
+                  radial-gradient(ellipse at 70% 30%, rgba(239, 68, 68, 0.14), transparent 55%),
+                  radial-gradient(ellipse at 50% 60%, rgba(56, 189, 248, 0.14), transparent 60%);
+      filter: blur(22px);
+      animation: auroraDrift 11s ease-in-out infinite alternate;
+    }
+    @keyframes auroraDrift {
+      0%   { transform: translateX(-4%) translateY(0) scale(1); opacity: 0.75; }
+      100% { transform: translateX(4%) translateY(12px) scale(1.06); opacity: 1; }
+    }
+    .moon {
+      position: absolute; top: 82px; right: 18px; width: 46px; height: 46px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fffbeb, #fde68a 65%, #f59e0b 100%);
+      box-shadow: 0 0 28px rgba(253, 224, 71, 0.55), 0 0 60px rgba(253, 224, 71, 0.22);
+      opacity: 0.85;
+    }
+
+    /* Sao lấp lánh trên bầu trời đêm */
+    .star {
+      position: absolute; color: #fef08a; font-size: 9px;
+      animation: starBlink ease-in-out infinite alternate;
+      text-shadow: 0 0 6px #fde047;
+    }
+    @keyframes starBlink {
+      0%   { opacity: 0.2; transform: scale(0.75); }
+      100% { opacity: 0.95; transform: scale(1.2); }
+    }
+
+    /* Xe tuần lộc Ông Già Noel bay xuyên bầu trời */
+    .santa-sleigh {
+      position: absolute; top: 96px; left: -160px; font-size: 16px; white-space: nowrap;
+      filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.7));
+      animation: santaFly 20s linear infinite;
+      opacity: 0.92;
+    }
+    @keyframes santaFly {
+      0%   { transform: translate(-40px, 18px) rotate(-4deg); opacity: 0; }
+      8%   { opacity: 0.95; }
+      50%  { transform: translate(55vw, -16px) rotate(2deg); opacity: 0.95; }
+      92%  { opacity: 0.95; }
+      100% { transform: translate(118vw, 10px) rotate(-3deg); opacity: 0; }
+    }
+
+    /* Rừng thông tuyết + Ga tàu ấm áp ở đáy nền toàn khung */
+    .winter-horizon {
+      position: fixed; bottom: 56px; left: 0; width: 100%; height: 92px;
+      pointer-events: none; z-index: 1; overflow: hidden;
+    }
+    .horizon-svg { width: 100%; height: 100%; display: block; opacity: 0.92; }
+
+    /* Đoàn tàu Polar Express phát sáng chạy xuyên rừng thông tuyết */
+    .polar-train {
+      position: absolute; bottom: 8px; font-size: 15px; white-space: nowrap;
+      animation: polarRun 16s linear infinite;
+      filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.8));
+    }
+    @keyframes polarRun {
+      0%   { transform: translateX(108vw); }
+      100% { transform: translateX(-200px); }
+    }
+
+    /* Lớp tuyết rơi 2 tầng toàn màn hình */
+    .snow-layer {
+      position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 40;
+    }
+    .flake {
+      position: absolute; top: -24px; color: #ffffff;
+      text-shadow: 0 0 8px rgba(186, 230, 253, 0.95);
+      user-select: none; animation: snowfall linear infinite;
+    }
+    @keyframes snowfall {
+      0%   { transform: translateY(-10px) translateX(0px) rotate(0deg); opacity: 0; }
+      10%  { opacity: 0.95; }
+      50%  { transform: translateY(50vh) translateX(22px) rotate(180deg); opacity: 0.9; }
+      90%  { opacity: 0.85; }
+      100% { transform: translateY(105vh) translateX(-18px) rotate(360deg); opacity: 0; }
+    }
+
+    /* Header Noel sang trọng */
+    .header {
+      position: relative;
+      background: linear-gradient(135deg, rgba(127, 29, 29, 0.95) 0%, rgba(185, 28, 28, 0.93) 50%, rgba(20, 83, 45, 0.95) 100%);
+      color: #fff; padding: 11px 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      z-index: 15;
+    }
+    .header h3 {
+      margin: 0; font-size: 15px; font-weight: 700;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+      display: flex; align-items: center; gap: 5px;
+    }
+    .header span { font-size: 11px; color: #fef3c7; display: block; margin-top: 2px; }
+    .tree-sway {
+      display: inline-block; animation: sway 2s ease-in-out infinite; transform-origin: bottom center;
+    }
+    @keyframes sway {
+      0%, 100% { transform: rotate(-7deg); }
+      50%      { transform: rotate(7deg); }
+    }
+
+    /* Dây đèn LED Giáng Sinh nhấp nháy */
+    .lights-bar {
+      display: flex; justify-content: space-around; align-items: center;
+      background: rgba(15, 61, 34, 0.96); padding: 4px 8px;
+      border-bottom: 1.5px solid rgba(251, 191, 36, 0.7);
+      z-index: 15;
+    }
+    .bulb {
+      width: 8px; height: 8px; border-radius: 50%;
+      animation: twinkle 1.4s ease-in-out infinite alternate;
+    }
+    .bulb.r { background: #ff4d4f; box-shadow: 0 0 10px #ff4d4f; animation-delay: 0s; }
+    .bulb.g { background: #ffd666; box-shadow: 0 0 10px #ffd666; animation-delay: 0.35s; }
+    .bulb.b { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; animation-delay: 0.7s; }
+    .bulb.e { background: #4ade80; box-shadow: 0 0 10px #4ade80; animation-delay: 1.05s; }
+    @keyframes twinkle {
+      0%   { opacity: 0.3; transform: scale(0.8); }
+      100% { opacity: 1;   transform: scale(1.22); }
+    }
+
+    .clear-btn {
+      background: rgba(255, 255, 255, 0.16); color: #fff;
+      border: 1px solid rgba(254, 243, 199, 0.55); border-radius: 8px;
+      padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .clear-btn:hover { background: rgba(255, 255, 255, 0.3); }
+
+    /* Thanh gợi ý nhanh kiểu kính mờ mùa đông */
+    .quick-bar {
+      padding: 8px 10px;
+      background: rgba(11, 26, 51, 0.55);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(254, 243, 199, 0.16);
+      display: flex; flex-wrap: wrap; gap: 6px; z-index: 12;
+    }
+    .chip {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fef3c7; border: 1px solid rgba(253, 224, 71, 0.42);
+      border-radius: 14px; padding: 4px 10px; font-size: 11px; cursor: pointer; font-weight: 600;
+      transition: transform 0.15s, background 0.15s;
+    }
+    .chip:hover {
+      background: rgba(185, 28, 28, 0.75); color: #fff; transform: translateY(-1px);
+    }
+
+    /* Khung hội thoại trong suốt nhìn thấy trời đêm, tuyết rơi & đoàn tàu */
+    .chat-box {
+      flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+      position: relative; z-index: 10;
+    }
+    .msg {
+      max-width: 92%; padding: 10px 13px; border-radius: 15px; font-size: 13px; line-height: 1.5;
+      white-space: pre-wrap; word-wrap: break-word;
+      animation: popIn 0.24s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #b91c1c, #e11d48);
+      color: #fff; border: 1px solid rgba(253, 224, 71, 0.5);
+      border-bottom-right-radius: 4px;
+      box-shadow: 0 4px 14px rgba(185, 28, 28, 0.4);
+    }
+    .msg.ai {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.94); color: #111827;
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      border-left: 4px solid #15803d;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Hiệu ứng đang suy nghĩ */
+    .typing {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-style: italic; color: #fef3c7; font-size: 12px; font-weight: 600;
+      background: rgba(185, 28, 28, 0.72); border: 1px dashed #fde047;
+      padding: 6px 12px; border-radius: 12px; align-self: flex-start;
+      animation: pulseTyping 1.1s ease-in-out infinite;
+    }
+    @keyframes pulseTyping {
+      0%, 100% { opacity: 0.7; transform: scale(0.99); }
+      50%      { opacity: 1;   transform: scale(1.02); }
+    }
+
+    /* Thanh nhập liệu kính mờ Noel */
+    .input-bar {
+      padding: 10px;
+      background: rgba(7, 19, 39, 0.88);
+      backdrop-filter: blur(10px);
+      border-top: 2px solid rgba(251, 191, 36, 0.55);
+      display: flex; gap: 8px; align-items: flex-end; z-index: 15;
+    }
+    textarea {
+      flex: 1; resize: none;
+      background: rgba(255, 255, 255, 0.95); color: #111827;
+      border: 1.5px solid rgba(251, 191, 36, 0.6); border-radius: 12px;
+      padding: 8px 11px; font-size: 13px; max-height: 90px; outline: none; font-family: inherit;
+    }
+    textarea:focus {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25);
+    }
+    .send-btn {
+      background: linear-gradient(135deg, #15803d, #22c55e);
+      color: #fff; border: 1.5px solid #fde047; border-radius: 12px; padding: 9px 14px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.4);
+      transition: transform 0.15s;
+    }
+    .send-btn:hover { transform: scale(1.04); }
+    .send-btn:disabled { background: #64748b; border-color: #94a3b8; box-shadow: none; cursor: not-allowed; transform: none; }
+
+    /* Nút chọn ảnh & xem trước ảnh đính kèm */
+    .img-btn {
+      background: rgba(255, 255, 255, 0.14); color: #fde047;
+      border: 1.5px solid rgba(251, 191, 36, 0.55); border-radius: 12px;
+      padding: 8px 10px; font-size: 16px; cursor: pointer; line-height: 1;
+      transition: transform 0.15s, background 0.15s;
+    }
+    .img-btn:hover { background: rgba(251, 191, 36, 0.22); transform: scale(1.05); }
+    .img-preview-bar {
+      display: none; align-items: center; gap: 8px; padding: 6px 12px;
+      background: rgba(15, 23, 42, 0.9); border-top: 1px solid rgba(251, 191, 36, 0.35);
+      z-index: 15; font-size: 12px; color: #fef3c7;
+    }
+    .img-preview-bar img { height: 42px; width: 42px; object-fit: cover; border-radius: 8px; border: 1px solid #fde047; }
+    .img-remove { background: #dc2626; color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; cursor: pointer; font-weight: bold; }
+    .msg-img { max-width: 100%; max-height: 180px; border-radius: 10px; margin-bottom: 6px; display: block; border: 1px solid rgba(255,255,255,0.35); }
+    .chart-wrap { margin-top: 8px; background: #fff; border-radius: 10px; padding: 8px; border: 1px solid #cbd5e1; max-width: 100%; }
+    .action-card {
+      margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+      background: #f8fafc; border: 1px solid #cbd5e1; font-size: 12px; color: #0f172a;
+    }
+    .action-btn {
+      display: inline-block; margin-top: 6px; margin-right: 6px; padding: 5px 10px;
+      border-radius: 8px; background: #15803d; color: #fff; text-decoration: none;
+      font-weight: 600; font-size: 11px; border: none; cursor: pointer;
+    }
+    .action-btn.blue { background: #1d4ed8; }
+    .sug-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; align-self: flex-start; max-width: 92%; }
+    .sug-chip {
+      background: rgba(253, 224, 71, 0.16); color: #fef3c7; border: 1px solid rgba(253, 224, 71, 0.55);
+      border-radius: 14px; padding: 4px 10px; font-size: 11px; cursor: pointer; font-weight: 600;
+    }
+    .sug-chip:hover { background: rgba(253, 224, 71, 0.35); color: #fff; }
+    .rem-banner {
+      display: none; background: #b91c1c; color: #fef3c7; padding: 7px 12px;
+      font-size: 12px; font-weight: 700; border-bottom: 1.5px solid #fde047;
+      z-index: 20; justify-content: space-between; align-items: center;
+    }
+    .hdr-actions { display: flex; gap: 6px; align-items: center; }
+    .mic-btn.recording {
+      background: #dc2626 !important; color: #fff !important; border-color: #fde047 !important;
+      animation: micPulse 0.9s ease-in-out infinite;
+    }
+    @keyframes micPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7); } 50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); } }
+    .speak-btn {
+      display: inline-block; margin-top: 6px; padding: 3px 9px; font-size: 11px; font-weight: 600;
+      border-radius: 10px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #334155; cursor: pointer;
+    }
+    .speak-btn:hover { background: #e2e8f0; }
+
+    /* === TỰ ĐỘNG ĐỔI HÌNH NỀN 4 MÙA VIỆT NAM === */
+    /* 16/1 - 15/3: TẾT & NĂM MỚI VIỆT NAM SẶC SỠ */
+    body.season-tet {
+      background: radial-gradient(circle at 80% 15%, #b91c1c 0%, #7f1d1d 45%, #3b0764 100%);
+    }
+    body.season-tet .aurora {
+      background: radial-gradient(ellipse at 30% 35%, rgba(250, 204, 21, 0.35), transparent 60%),
+                  radial-gradient(ellipse at 70% 30%, rgba(244, 63, 94, 0.35), transparent 55%),
+                  radial-gradient(ellipse at 50% 65%, rgba(251, 146, 60, 0.25), transparent 60%);
+    }
+    body.season-tet .header {
+      background: linear-gradient(135deg, #dc2626 0%, #ea580c 50%, #ca8a04 100%);
+      border-bottom: 2px solid #fde047;
+    }
+    body.season-tet .lights-bar { background: rgba(127, 29, 29, 0.95); }
+    body.season-tet .msg.user { background: linear-gradient(135deg, #d97706, #dc2626); border-color: #fde047; }
+    body.season-tet .msg.ai { border-left-color: #dc2626; }
+    body.season-tet .send-btn { background: linear-gradient(135deg, #dc2626, #f59e0b); }
+
+    /* 16/3 - 15/9: MÙA HÈ BIỂN XANH RỰC RỠ */
+    body.season-summer {
+      background: radial-gradient(circle at 82% 14%, #38bdf8 0%, #0284c7 48%, #075985 100%);
+    }
+    body.season-summer .aurora {
+      background: radial-gradient(ellipse at 35% 35%, rgba(253, 224, 71, 0.25), transparent 60%),
+                  radial-gradient(ellipse at 70% 40%, rgba(34, 211, 238, 0.28), transparent 60%);
+    }
+    body.season-summer .moon {
+      background: radial-gradient(circle at 35% 35%, #ffffff, #fde047 60%, #f97316 100%);
+      box-shadow: 0 0 38px rgba(253, 224, 71, 0.85), 0 0 80px rgba(251, 146, 60, 0.45);
+    }
+    body.season-summer .header {
+      background: linear-gradient(135deg, #0284c7 0%, #0d9488 55%, #f59e0b 100%);
+    }
+    body.season-summer .lights-bar { background: rgba(7, 89, 133, 0.9); }
+    body.season-summer .msg.user { background: linear-gradient(135deg, #0284c7, #0d9488); }
+    body.season-summer .msg.ai { border-left-color: #0284c7; }
+    body.season-summer .send-btn { background: linear-gradient(135deg, #f59e0b, #10b981); }
+
+    /* 16/9 - 15/11: MÙA THU LÁ VÀNG & TRUNG THU */
+    body.season-autumn {
+      background: radial-gradient(circle at 80% 16%, #9a3412 0%, #4c1d95 52%, #1e1b4b 100%);
+    }
+    body.season-autumn .aurora {
+      background: radial-gradient(ellipse at 35% 40%, rgba(251, 146, 60, 0.26), transparent 60%),
+                  radial-gradient(ellipse at 70% 35%, rgba(250, 204, 21, 0.22), transparent 55%);
+    }
+    body.season-autumn .header {
+      background: linear-gradient(135deg, #b45309 0%, #9a3412 55%, #581c87 100%);
+    }
+    body.season-autumn .lights-bar { background: rgba(88, 28, 135, 0.92); }
+    body.season-autumn .msg.user { background: linear-gradient(135deg, #c2410c, #b45309); }
+    body.season-autumn .msg.ai { border-left-color: #d97706; }
+    body.season-autumn .send-btn { background: linear-gradient(135deg, #d97706, #ea580c); }
+
+    /* Pháo hoa lấp lánh nhỏ khi bấm Gửi */
+    .sparkle {
+      position: fixed; pointer-events: none; z-index: 60; font-size: 14px;
+      animation: sparkPop 0.8s ease-out forwards;
+    }
+    @keyframes sparkPop {
+      0%   { opacity: 1; transform: translate(0, 0) scale(0.6); }
+      100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.25); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Nền bầu trời đêm Noel + Cực quang + Trăng + Sao + Xe tuần lộc Ông già Noel -->
+  <div class="winter-bg" id="winterBg" aria-hidden="true">
+    <div class="aurora"></div>
+    <div class="moon"></div>
+    <div class="santa-sleigh">✨🦌🦌🛷🎅✨</div>
+  </div>
+
+  <!-- Khung cảnh đồi tuyết + Rừng thông + Đoàn tàu Polar Express chạy động dưới đáy -->
+  <div class="winter-horizon" id="seasonHorizon" aria-hidden="true">
+    <svg class="horizon-svg" id="horizonSvg" viewBox="0 0 400 92" preserveAspectRatio="none">
+      <path d="M0,70 Q80,44 170,66 T400,58 L400,92 L0,92 Z" fill="rgba(226, 232, 240, 0.22)"/>
+      <path d="M0,78 Q120,58 240,74 T400,72 L400,92 L0,92 Z" fill="rgba(241, 245, 249, 0.34)"/>
+      <!-- Cây thông phủ tuyết -->
+      <polygon points="28,74 16,74 22,52" fill="#14532d"/>
+      <polygon points="26,61 18,61 22,45" fill="#166534"/>
+      <polygon points="52,77 38,77 45,50" fill="#14532d"/>
+      <polygon points="50,62 40,62 45,42" fill="#15803d"/>
+      <polygon points="348,74 334,74 341,47" fill="#14532d"/>
+      <polygon points="346,59 336,59 341,39" fill="#15803d"/>
+      <polygon points="376,78 364,78 370,56" fill="#166534"/>
+      <!-- Ngôi nhà ga nhỏ cửa sổ sáng vàng ấm áp -->
+      <rect x="292" y="57" width="26" height="19" rx="1.5" fill="#7f1d1d"/>
+      <polygon points="288,58 305,46 322,58" fill="#f8fafc"/>
+      <rect x="297" y="63" width="6" height="6" fill="#fde047"/>
+      <rect x="307" y="63" width="6" height="6" fill="#fde047"/>
+    </svg>
+    <div class="polar-train">✨🎁🚃🚃🚃🚂💨</div>
+  </div>
+
+  <!-- Lớp tuyết rơi toàn khung -->
+  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+
+  <!-- Header Noel -->
+  <div class="header">
+    <div>
+      <h3><span class="tree-sway">🎄</span> Trợ lý AI Điều độ 🎅</h3>
+      <span>❄️ Merry Christmas • Đọc Sheet + Tra nóng VTDS 24/24</span>
+    </div>
+    <div class="hdr-actions">
+      <button class="clear-btn" id="voiceToggleBtn" onclick="toggleAutoSpeak()" title="Bật/Tắt AI tự đọc giọng nói">🔊 Đọc: Bật</button>
+      <button class="clear-btn" onclick="clearChat()">🧹 Xóa</button>
+    </div>
+  </div>
+
+  <!-- Dây đèn LED Giáng Sinh nhấp nháy -->
+  <div class="lights-bar" aria-hidden="true">
+    <span class="bulb r"></span><span class="bulb g"></span><span class="bulb b"></span><span class="bulb e"></span>
+    <span class="bulb r"></span><span class="bulb g"></span><span class="bulb b"></span><span class="bulb e"></span>
+    <span class="bulb r"></span><span class="bulb g"></span><span class="bulb b"></span><span class="bulb e"></span>
+    <span class="bulb r"></span><span class="bulb g"></span><span class="bulb b"></span><span class="bulb e"></span>
+  </div>
+
+  <div class="quick-bar">
+    <button class="chip" onclick="quickAsk('Hiện có những cặp tàu nào sắp tránh nhau?')">🔀 Tàu sắp tránh</button>
+    <button class="chip" onclick="quickAsk('Ở ga Biên Hòa trong 1 tiếng tới sẽ đón tàu gì?')">🔔 Ga Biên Hòa</button>
+    <button class="chip" onclick="quickAsk('Tàu SE10 và SE8 đang ở đâu, chạy đúng giờ không?')">⏱ Tra SE10 / SE8</button>
+    <button class="chip" onclick="quickAsk('Liệt kê các đầu máy đang ở ga Đà Nẵng và Sài Gòn')">🎄 Máy ở ĐN & SG</button>
+  </div>
+
+  <!-- Banner nhắc nhở đến hạn -->
+  <div class="rem-banner" id="remBanner">
+    <span id="remBannerText">⏰ Nhắc nhở!</span>
+    <button class="img-remove" onclick="document.getElementById('remBanner').style.display='none'">×</button>
+  </div>
+
+  <div class="chat-box" id="chatBox">
+    <div class="msg ai">🎄 <b>Giáng Sinh an lành!</b> Tôi là Trợ lý AI Điều độ Đường sắt, đọc trực tiếp dữ liệu toàn tuyến trên Google Sheets và tra nóng <b>vtds.vn</b> tức thì.
+
+❄️ Bạn muốn tra vị trí tàu, dự đoán giờ qua ga (bán kính 5 ga) hay kiểm tra tránh tàu nào?</div>
+  </div>
+
+  <div class="img-preview-bar" id="imgPreviewBar">
+    <img id="imgPreviewThumb" src="" alt="preview" style="display:none">
+    <span id="filePreviewLabel" style="flex:1;">📎 Đã đính kèm tệp</span>
+    <button class="img-remove" onclick="clearSelectedImage()" title="Bỏ tệp">×</button>
+  </div>
+
+  <div class="input-bar">
+    <input type="file" id="imgInput" accept="image/*,.pdf,.csv,.txt,.xlsx,.xls" style="display:none" onchange="handleImageSelect(event)">
+    <button class="img-btn" type="button" onclick="document.getElementById('imgInput').click()" title="Gửi Ảnh, PDF, Excel, CSV">📎</button>
+    <button class="img-btn mic-btn" id="micBtn" type="button" onclick="toggleVoiceMic()" title="Nói chuyện bằng Mic">🎤</button>
+    <textarea id="msgInput" rows="2" placeholder="Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong..." onkeydown="handleKey(event)"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendMsg(event)">Gửi 🎁</button>
+  </div>
+
+  <script>
+    // Tạo sao lấp lánh trên trời đêm + 28 bông tuyết rơi 2 tầng
+    // Tự động đổi hình nền & hiệu ứng theo 4 mùa Việt Nam
+    function applySeasonTheme(season) {
+      document.body.classList.remove("season-tet", "season-summer", "season-autumn");
+      if (season !== "winter") document.body.classList.add("season-" + season);
+
+      const cfg = {
+        tet: {
+          title: '<span class="tree-sway">🧧</span> Trợ lý AI Điều độ 🏮',
+          sub: '🌸 Chúc Mừng Năm Mới • Đọc Sheet + VTDS 24/24',
+          sleigh: '🎆🧨🏮🐉✨🧧',
+          train: '🌸🧧🚃🚃🚃🚂💨',
+          send: 'Gửi 🧧',
+          flakes: ['🌸', '🌼', '🧧', '✨', '🎆'],
+          sparks: ['🎆', '✨', '🧧', '🌸'],
+          stars: ['✦', '🎆', '✨'],
+          svg: '<path d="M0,72 Q90,50 180,68 T400,62 L400,92 L0,92 Z" fill="rgba(220,38,38,0.28)"/><path d="M0,80 Q130,64 250,76 T400,74 L400,92 L0,92 Z" fill="rgba(250,204,21,0.28)"/><rect x="24" y="54" width="4" height="24" fill="#78350f"/><circle cx="26" cy="48" r="13" fill="#facc15" opacity="0.9"/><circle cx="19" cy="43" r="6" fill="#fde047"/><circle cx="33" cy="45" r="6" fill="#f43f5e"/><rect x="352" y="52" width="4" height="26" fill="#78350f"/><circle cx="354" cy="46" r="14" fill="#fb7185" opacity="0.92"/><circle cx="347" cy="42" r="6" fill="#fda4af"/><circle cx="362" cy="44" r="6" fill="#facc15"/><circle cx="295" cy="46" r="7" fill="#dc2626"/><circle cx="315" cy="46" r="7" fill="#dc2626"/>'
+        },
+        summer: {
+          title: '<span class="tree-sway">🏖️</span> Trợ lý AI Điều độ ☀️',
+          sub: '🌊 Bãi Biển Mùa Hè • Đọc Sheet + VTDS 24/24',
+          sleigh: '☁️✈️☁️🦅☁️',
+          train: '🌴🏖️🚃🚃🚃🚂💨',
+          send: 'Gửi 🏖️',
+          flakes: ['🌊', '🐚', '🌴', '☀️', '✨'],
+          sparks: ['🏖️', '🌊', '☀️', '🌴'],
+          stars: ['☁️', '✨'],
+          svg: '<path d="M0,66 Q60,58 120,66 T240,66 T360,66 T400,66 L400,92 L0,92 Z" fill="rgba(14,165,233,0.45)"/><path d="M0,76 Q110,68 230,78 T400,75 L400,92 L0,92 Z" fill="rgba(253,224,71,0.58)"/><path d="M26,78 Q30,55 40,42" stroke="#78350f" stroke-width="3.5" fill="none"/><path d="M40,42 Q24,36 16,46 M40,42 Q32,30 42,26 M40,42 Q52,32 58,44 M40,42 Q50,42 54,54" stroke="#16a34a" stroke-width="3" fill="none"/><path d="M356,78 Q350,55 342,42" stroke="#78350f" stroke-width="3.5" fill="none"/><path d="M342,42 Q326,35 322,46 M342,42 Q338,29 348,26 M342,42 Q356,32 364,43" stroke="#15803d" stroke-width="3" fill="none"/><polygon points="295,60 315,60 305,49" fill="#ef4444"/><line x1="305" y1="60" x2="305" y2="77" stroke="#f8fafc" stroke-width="2"/>'
+        },
+        autumn: {
+          title: '<span class="tree-sway">🍂</span> Trợ lý AI Điều độ 🍁',
+          sub: '🌳 Mùa Thu Lá Rơi • Đọc Sheet + VTDS 24/24',
+          sleigh: '🏮✨🌕🐇✨🏮',
+          train: '🍁🍂🚃🚃🚃🚂💨',
+          send: 'Gửi 🍂',
+          flakes: ['🍂', '🍁', '🍃', '✨'],
+          sparks: ['🍂', '🍁', '✨', '🌕'],
+          stars: ['★', '✦'],
+          svg: '<path d="M0,72 Q85,48 175,68 T400,60 L400,92 L0,92 Z" fill="rgba(180,83,9,0.32)"/><path d="M0,80 Q120,62 240,76 T400,74 L400,92 L0,92 Z" fill="rgba(217,119,6,0.38)"/><rect x="26" y="54" width="4" height="24" fill="#451a03"/><circle cx="28" cy="48" r="13" fill="#d97706" opacity="0.92"/><circle cx="20" cy="45" r="7" fill="#ea580c"/><circle cx="35" cy="44" r="6" fill="#f59e0b"/><rect x="348" y="52" width="4" height="26" fill="#451a03"/><circle cx="350" cy="46" r="14" fill="#b45309" opacity="0.92"/><circle cx="342" cy="42" r="7" fill="#dc2626"/><circle cx="358" cy="43" r="7" fill="#f59e0b"/>'
+        },
+        winter: {
+          title: '<span class="tree-sway">🎄</span> Trợ lý AI Điều độ 🎅',
+          sub: '❄️ Merry Christmas • Đọc Sheet + Tra nóng VTDS 24/24',
+          sleigh: '✨🦌🦌🛷🎅✨',
+          train: '✨🎁🚃🚃🚃🚂💨',
+          send: 'Gửi 🎁',
+          flakes: ['❄', '❅', '❆', '•'],
+          sparks: ['✨', '❄', '🎁', '⭐'],
+          stars: ['★', '✦'],
+          svg: '<path d="M0,70 Q80,44 170,66 T400,58 L400,92 L0,92 Z" fill="rgba(226, 232, 240, 0.22)"/><path d="M0,78 Q120,58 240,74 T400,72 L400,92 L0,92 Z" fill="rgba(241, 245, 249, 0.34)"/><polygon points="28,74 16,74 22,52" fill="#14532d"/><polygon points="26,61 18,61 22,45" fill="#166534"/><polygon points="52,77 38,77 45,50" fill="#14532d"/><polygon points="50,62 40,62 45,42" fill="#15803d"/><polygon points="348,74 334,74 341,47" fill="#14532d"/><polygon points="346,59 336,59 341,39" fill="#15803d"/><polygon points="376,78 364,78 370,56" fill="#166534"/><rect x="292" y="57" width="26" height="19" rx="1.5" fill="#7f1d1d"/><polygon points="288,58 305,46 322,58" fill="#f8fafc"/><rect x="297" y="63" width="6" height="6" fill="#fde047"/><rect x="307" y="63" width="6" height="6" fill="#fde047"/>'
+        }
+      }[season];
+
+      window._seasonSparks = cfg.sparks;
+      const h3 = document.querySelector(".header h3");
+      const sub = document.querySelector(".header span");
+      const sl = document.querySelector(".santa-sleigh");
+      const tr = document.querySelector(".polar-train");
+      const sb = document.getElementById("sendBtn");
+      const hSvg = document.getElementById("horizonSvg");
+      if (h3) h3.innerHTML = cfg.title;
+      if (sub) sub.textContent = cfg.sub;
+      if (sl) sl.textContent = cfg.sleigh;
+      if (tr) tr.textContent = cfg.train;
+      if (sb) sb.textContent = cfg.send;
+      if (hSvg && cfg.svg) hSvg.innerHTML = cfg.svg;
+
+      const bg = document.getElementById("winterBg");
+      bg.querySelectorAll(".star").forEach(function(el) { el.remove(); });
+      for (let i = 0; i < 22; i++) {
+        const s = document.createElement("span");
+        s.className = "star";
+        s.textContent = cfg.stars[i % cfg.stars.length];
+        s.style.left = (Math.random() * 96) + "vw";
+        s.style.top = (12 + Math.random() * 68) + "vh";
+        s.style.fontSize = (6 + Math.random() * 7) + "px";
+        s.style.animationDuration = (1.5 + Math.random() * 2.5) + "s";
+        s.style.animationDelay = (Math.random() * 2) + "s";
+        bg.appendChild(s);
+      }
+
+      const layer = document.getElementById("snowLayer");
+      layer.innerHTML = "";
+      for (let i = 0; i < 28; i++) {
+        const f = document.createElement("span");
+        f.className = "flake";
+        f.textContent = cfg.flakes[i % cfg.flakes.length];
+        f.style.left = (Math.random() * 98) + "vw";
+        f.style.fontSize = (9 + Math.random() * 12) + "px";
+        f.style.opacity = (0.48 + Math.random() * 0.48).toFixed(2);
+        f.style.animationDuration = (6 + Math.random() * 9) + "s";
+        f.style.animationDelay = (-Math.random() * 15) + "s";
+        layer.appendChild(f);
+      }
+    }
+
+    (function initSeasonalMagic() {
+      const now = new Date();
+      const vn = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" }));
+      const md = (vn.getMonth() + 1) * 100 + vn.getDate();
+
+      let season = "winter";
+      if (md >= 116 && md <= 315) season = "tet";
+      else if (md >= 316 && md <= 915) season = "summer";
+      else if (md >= 916 && md <= 1115) season = "autumn";
+
+      const force = new URLSearchParams(window.location.search).get("season");
+      if (force && /^(tet|summer|autumn|winter)$/.test(force)) season = force;
+      applySeasonTheme(season);
+    })();
+
+    function burstSparkles(e) {
+      const rect = sendBtn.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const chars = window._seasonSparks || ["✨", "❄", "🎁", "⭐"];
+      for (let i = 0; i < 6; i++) {
+        const sp = document.createElement("span");
+        sp.className = "sparkle";
+        sp.textContent = chars[i % chars.length];
+        sp.style.left = cx + "px";
+        sp.style.top = cy + "px";
+        sp.style.setProperty("--dx", ((Math.random() - 0.5) * 90) + "px");
+        sp.style.setProperty("--dy", (-25 - Math.random() * 65) + "px");
+        document.body.appendChild(sp);
+        setTimeout(function() { sp.remove(); }, 820);
+      }
+    }
+
+    let chatHistory = [];
+    let pendingFile = null; // { base64, mime, dataUrl, fileText, fileName }
+    const chatBox = document.getElementById("chatBox");
+    const msgInput = document.getElementById("msgInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    function showPreview(label, thumbUrl) {
+      const thumb = document.getElementById("imgPreviewThumb");
+      if (thumbUrl) { thumb.src = thumbUrl; thumb.style.display = "block"; }
+      else { thumb.style.display = "none"; }
+      document.getElementById("filePreviewLabel").textContent = label;
+      document.getElementById("imgPreviewBar").style.display = "flex";
+    }
+
+    function handleImageSelect(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const name = file.name || "tep";
+      const lower = name.toLowerCase();
+
+      if (file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = new Image();
+          img.onload = function() {
+            const maxDim = 1024;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w; canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+            pendingFile = { base64: dataUrl.split(",")[1], mime: "image/jpeg", dataUrl: dataUrl, fileName: name };
+            showPreview("📷 Ảnh: " + name, dataUrl);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      } else if (lower.endsWith(".pdf")) {
+        if (file.size > 4 * 1024 * 1024) { alert("PDF tối đa 4MB nhé!"); return; }
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const b64 = String(e.target.result || "").split(",")[1] || "";
+          pendingFile = { base64: b64, mime: "application/pdf", fileName: name };
+          showPreview("📄 PDF: " + name, "");
+        };
+        reader.readAsDataURL(file);
+      } else if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+            let out = [];
+            wb.SheetNames.slice(0, 3).forEach(function(sn) {
+              out.push("=== Sheet: " + sn + " ===\n" + XLSX.utils.sheet_to_csv(wb.Sheets[sn]));
+            });
+            pendingFile = { fileText: out.join("\n\n"), fileName: name };
+            showPreview("📊 Excel: " + name, "");
+          } catch (err) { alert("Không đọc được file Excel: " + err.message); }
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          pendingFile = { fileText: String(e.target.result || ""), fileName: name };
+          showPreview("📝 Tệp: " + name, "");
+        };
+        reader.readAsText(file, "UTF-8");
+      }
+    }
+
+    function clearSelectedImage() {
+      pendingFile = null;
+      document.getElementById("imgInput").value = "";
+      document.getElementById("imgPreviewBar").style.display = "none";
+    }
+
+    function formatSimpleMarkdown(text) {
+      return text
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    }
+
+    function saveReminderLocal(rem) {
+      try {
+        const list = JSON.parse(localStorage.getItem("vtds_ai_reminders") || "[]");
+        list.push({ title: rem.title, note: rem.note || "", dueAt: Date.now() + (rem.minutes * 60000), fired: false });
+        localStorage.setItem("vtds_ai_reminders", JSON.stringify(list.slice(-20)));
+      } catch (e) {}
+    }
+
+    setInterval(function checkDueReminders() {
+      try {
+        const list = JSON.parse(localStorage.getItem("vtds_ai_reminders") || "[]");
+        let changed = false;
+        list.forEach(function(r) {
+          if (!r.fired && Date.now() >= r.dueAt) {
+            r.fired = true; changed = true;
+            document.getElementById("remBannerText").textContent = "⏰ Nhắc nhở: " + r.title + (r.note ? " — " + r.note : "");
+            document.getElementById("remBanner").style.display = "flex";
+          }
+        });
+        if (changed) localStorage.setItem("vtds_ai_reminders", JSON.stringify(list));
+      } catch (e) {}
+    }, 10000);
+
+    function addMessage(role, text, imgDataUrl, actions, suggestions, audioList) {
+      const div = document.createElement("div");
+      div.className = "msg " + (role === "user" ? "user" : "ai");
+      if (role === "user") {
+        if (imgDataUrl) {
+          const im = document.createElement("img");
+          im.src = imgDataUrl;
+          im.className = "msg-img";
+          div.appendChild(im);
+        }
+        if (text) {
+          const sp = document.createElement("span");
+          sp.textContent = text;
+          div.appendChild(sp);
+        }
+      } else {
+        div.innerHTML = formatSimpleMarkdown(text);
+
+        if (actions && Array.isArray(actions.charts)) {
+          actions.charts.forEach(function(ch) {
+            const wrap = document.createElement("div");
+            wrap.className = "chart-wrap";
+            const cvs = document.createElement("canvas");
+            wrap.appendChild(cvs);
+            div.appendChild(wrap);
+            try {
+              new Chart(cvs.getContext("2d"), {
+                type: ch.type || "bar",
+                data: {
+                  labels: ch.labels || [],
+                  datasets: [{ label: ch.title || "Số liệu", data: ch.values || [], backgroundColor: ["#b91c1c","#15803d","#1d4ed8","#d97706","#7c3aed","#0891b2"] }]
+                },
+                options: { responsive: true, plugins: { title: { display: !!ch.title, text: ch.title || "" } } }
+              });
+            } catch (e) {}
+          });
+        }
+
+        if (actions && Array.isArray(actions.emails)) {
+          actions.emails.forEach(function(em) {
+            const card = document.createElement("div");
+            card.className = "action-card";
+            card.innerHTML = "<b>✉️ Email sẵn sàng gửi</b><br>Người nhận: " + (em.to || "(Chưa ghi)") + "<br>Tiêu đề: " + em.subject;
+            const mailHref = "mailto:" + encodeURIComponent(em.to || "") + "?subject=" + encodeURIComponent(em.subject || "") + "&body=" + encodeURIComponent(em.body || "");
+            const a = document.createElement("a");
+            a.className = "action-btn blue"; a.href = mailHref; a.textContent = "Mở ứng dụng Mail & Gửi";
+            card.appendChild(a);
+            div.appendChild(card);
+          });
+        }
+
+        if (actions && Array.isArray(actions.reminders)) {
+          actions.reminders.forEach(function(rem) {
+            saveReminderLocal(rem);
+            const card = document.createElement("div");
+            card.className = "action-card";
+            card.innerHTML = "<b>⏰ Đã đặt nhắc nhở:</b> " + rem.title + " (sau " + rem.minutes + " phút)";
+            const calUrl = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(rem.title) + "&details=" + encodeURIComponent(rem.note || "");
+            const a = document.createElement("a");
+            a.className = "action-btn"; a.href = calUrl; a.target = "_blank"; a.textContent = "📅 Thêm vào Google Calendar";
+            card.appendChild(a);
+            div.appendChild(card);
+          });
+        }
+
+        const spk = document.createElement("button");
+        spk.className = "speak-btn";
+        spk.textContent = "🔊 Nghe";
+        spk.onclick = function() {
+          unlockTtsPlayer();
+          speakText(text, spk, audioList);
+        };
+        div.appendChild(document.createElement("br"));
+        div.appendChild(spk);
+      }
+      chatBox.appendChild(div);
+
+      if (role === "ai" && Array.isArray(suggestions) && suggestions.length) {
+        const sRow = document.createElement("div");
+        sRow.className = "sug-row";
+        suggestions.forEach(function(sg) {
+          const b = document.createElement("button");
+          b.className = "sug-chip";
+          b.textContent = "✨ " + sg;
+          b.onclick = function() { quickAsk(sg); };
+          sRow.appendChild(b);
+        });
+        chatBox.appendChild(sRow);
+      }
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+      if (role === "ai" && autoSpeak) speakText(text, div.querySelector(".speak-btn"), audioList);
+      return div;
+    }
+
+    // === GIỌNG NÓI AI (TTS) & MIC GHI ÂM (STT) ===
+    let autoSpeak = true;
+    try {
+      const savedSpk = localStorage.getItem("vtds_ai_autospeak");
+      if (savedSpk === "0") autoSpeak = false;
+    } catch (e) {}
+    function syncVoiceBtn() {
+      const b = document.getElementById("voiceToggleBtn");
+      if (b) b.textContent = autoSpeak ? "🔊 Đọc: Bật" : "🔇 Đọc: Tắt";
+    }
+    syncVoiceBtn();
+
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbya8dhvFv5qlJLedmxG3ixqZGuIbnhHK73KWHKI5GF7JDCWspVhUq8diNoiOeNesdhk/exec";
+    const _ttsPlayer = new Audio();
+    let _ttsUnlocked = false;
+    let _audioQueueStop = false;
+    let _activeSpeakBtn = null;
+    let _cachedVoices = [];
+
+    if ("speechSynthesis" in window) {
+      try {
+        _cachedVoices = window.speechSynthesis.getVoices() || [];
+        window.speechSynthesis.onvoiceschanged = function() {
+          _cachedVoices = window.speechSynthesis.getVoices() || [];
+        };
+      } catch (e) {}
+    }
+
+    function unlockTtsPlayer() {
+      if (_ttsUnlocked) return;
+      try {
+        _ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+        const p = _ttsPlayer.play();
+        if (p && typeof p.then === "function") {
+          p.then(function() {
+            _ttsPlayer.pause();
+            _ttsPlayer.currentTime = 0;
+            _ttsUnlocked = true;
+          }).catch(function() {});
+        }
+      } catch (e) {}
+    }
+
+    function stopAllSpeech() {
+      _audioQueueStop = true;
+      try { _ttsPlayer.pause(); _ttsPlayer.removeAttribute("src"); } catch (e) {}
+      if (_activeSpeakBtn) { _activeSpeakBtn.textContent = "🔊 Nghe"; _activeSpeakBtn = null; }
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
+
+    function toggleAutoSpeak() {
+      autoSpeak = !autoSpeak;
+      try { localStorage.setItem("vtds_ai_autospeak", autoSpeak ? "1" : "0"); } catch (e) {}
+      if (!autoSpeak) stopAllSpeech();
+      else unlockTtsPlayer();
+      syncVoiceBtn();
+    }
+
+    function _playDataAudioList(audioList, idx, btnEl) {
+      if (_audioQueueStop || !Array.isArray(audioList) || idx >= audioList.length) {
+        if (btnEl) btnEl.textContent = "🔊 Nghe";
+        if (_activeSpeakBtn === btnEl) _activeSpeakBtn = null;
+        return;
+      }
+      if (btnEl) {
+        btnEl.textContent = "🔊 Đang đọc...";
+        _activeSpeakBtn = btnEl;
+      }
+      _ttsPlayer.src = audioList[idx];
+      _ttsPlayer.onended = function() { _playDataAudioList(audioList, idx + 1, btnEl); };
+      _ttsPlayer.onerror = function() { _playDataAudioList(audioList, idx + 1, btnEl); };
+      const p = _ttsPlayer.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(function() {
+          if (btnEl) btnEl.textContent = "🔊 Bấm để nghe";
+        });
+      }
+    }
+
+    function speakText(raw, btnEl, preloadedAudio) {
+      stopAllSpeech();
+      unlockTtsPlayer();
+      _audioQueueStop = false;
+      const clean = String(raw || "")
+        .replace(/https?:\/\/\S+/g, "")
+        .replace(/\*\*|__|`|#/g, " ")
+        .replace(/→|->|=>/g, " đi ")
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
+        .replace(/\s+/g, " ").trim();
+      if (!clean) return;
+
+      // Ưu tiên giọng nữ Việt Nam chuẩn (HoaiMy / Google Tiếng Việt) nếu máy có sẵn
+      const voices = ("speechSynthesis" in window) ? (window.speechSynthesis.getVoices() || _cachedVoices || []) : [];
+      const viFemale = voices.find(v => /vi/i.test(v.lang) && /(hoaimy|google|linh|nu|female)/i.test(v.name))
+                    || voices.find(v => /vi/i.test(v.lang) && !/(namm|nam|male)/i.test(v.name));
+
+      if (viFemale) {
+        const utt = new SpeechSynthesisUtterance(clean);
+        utt.lang = "vi-VN";
+        utt.voice = viFemale;
+        utt.rate = 1.04;
+        utt.pitch = 1.05;
+        if (btnEl) { btnEl.textContent = "🔊 Đang đọc..."; _activeSpeakBtn = btnEl; }
+        utt.onend = function() { if (btnEl) btnEl.textContent = "🔊 Nghe"; };
+        window.speechSynthesis.speak(utt);
+        return;
+      }
+
+      // Nếu máy tính chưa cài giọng Việt -> phát giọng nữ Việt chuẩn MP3 lấy qua server Apps Script (tránh bị chặn Referer)
+      if (Array.isArray(preloadedAudio) && preloadedAudio.length > 0) {
+        _playDataAudioList(preloadedAudio, 0, btnEl);
+        return;
+      }
+
+      if (btnEl) btnEl.textContent = "⏳ Đang tải tiếng...";
+      fetch(WEB_APP_URL, {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "tts", text: clean })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (_audioQueueStop) return;
+        if (d && d.ok && Array.isArray(d.audioList) && d.audioList.length > 0) {
+          _playDataAudioList(d.audioList, 0, btnEl);
+        } else {
+          if (btnEl) btnEl.textContent = "🔇 Không tải được tiếng";
+        }
+      })
+      .catch(function() {
+        if (btnEl) btnEl.textContent = "🔇 Lỗi mạng âm thanh";
+      });
+    }
+
+    let activeRecog = null;
+    function toggleVoiceMic() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const micBtn = document.getElementById("micBtn");
+      if (!SR) {
+        addMessage("ai", "🎤 Trình duyệt này chưa hỗ trợ nhận diện giọng nói trực tiếp. Bạn có thể dùng nút micro trên bàn phím điện thoại hoặc mở bằng Google Chrome nhé!");
+        return;
+      }
+      if (activeRecog) {
+        try { activeRecog.stop(); } catch (e) {}
+        return;
+      }
+      stopAllSpeech();
+      unlockTtsPlayer();
+      const rec = new SR();
+      activeRecog = rec;
+      rec.lang = "vi-VN";
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      micBtn.classList.add("recording");
+      msgInput.placeholder = "🎙️ Đang nghe bạn nói...";
+
+      let finalTxt = "";
+      rec.onresult = function(ev) {
+        let interim = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) finalTxt += ev.results[i][0].transcript + " ";
+          else interim += ev.results[i][0].transcript;
+        }
+        msgInput.value = (finalTxt + interim).trim();
+      };
+      rec.onerror = function(ev) {
+        micBtn.classList.remove("recording");
+        msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
+        activeRecog = null;
+        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+          addMessage("ai", "🎤 Google Apps Script tự khóa quyền Micro bên trong khung trang web (dù bạn đã cấp quyền trong Chrome).\n\n💡 **Cách nói giọng nói ngay lập tức:**\n- **Trên máy tính Windows:** Bấm vào ô nhập chữ rồi nhấn **`Win + H`** để đọc bằng giọng nói.\n- **Trên điện thoại:** Chạm vào ô nhập chữ rồi bấm nút **Micro (🎙️) trên bàn phím**.\n- Hoặc nếu muốn bấm trực tiếp nút 🎤 trên web, hãy chạy bản HTML độc lập (GitHub Pages / file riêng) — mọi dữ liệu vẫn kết nối y nguyên!");
+        }
+      };
+      rec.onend = function() {
+        micBtn.classList.remove("recording");
+        msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
+        activeRecog = null;
+        if (msgInput.value.trim()) sendMsg();
+      };
+      try { rec.start(); } catch (e) { activeRecog = null; micBtn.classList.remove("recording"); }
+    }
+
+    function quickAsk(text) {
+      msgInput.value = text;
+      sendMsg();
+    }
+
+    function clearChat() {
+      chatHistory = [];
+      chatBox.innerHTML = '<div class="msg ai">🎄 Đã xóa lịch sử trò chuyện! Bạn cần tra cứu hoặc dự đoán tàu nào tiếp theo?</div>';
+    }
+
+    function handleKey(e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMsg();
+      }
+    }
+
+    function sendMsg(e) {
+      const text = msgInput.value.trim();
+      const fObj = pendingFile;
+      if ((!text && !fObj) || sendBtn.disabled) return;
+
+      const cmd = text.toLowerCase();
+      if (cmd === "/tet" || cmd === "/he" || cmd === "/thu" || cmd === "/dong") {
+        const map = { "/tet": "tet", "/he": "summer", "/thu": "autumn", "/dong": "winter" };
+        applySeasonTheme(map[cmd]);
+        msgInput.value = "";
+        addMessage("ai", "🎨 Đã chuyển sang giao diện **" + cmd.toUpperCase() + "** để bạn xem thử!");
+        return;
+      }
+
+      burstSparkles(e);
+      unlockTtsPlayer();
+      msgInput.value = "";
+      clearSelectedImage();
+      addMessage("user", text || ("📎 [" + (fObj ? fObj.fileName : "Tệp") + "]"), fObj ? fObj.dataUrl : null);
+      sendBtn.disabled = true;
+
+      const typing = document.createElement("div");
+      typing.className = "typing";
+      typing.textContent = fObj ? "👀 AI đang đọc & phân tích tệp..." : "🎅🚂 AI đang suy nghĩ & xử lý dữ liệu...";
+      chatBox.appendChild(typing);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      fetch(WEB_APP_URL, {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          message: text,
+          history: chatHistory,
+          wantAudio: autoSpeak,
+          imageBase64: fObj && fObj.base64 ? fObj.base64 : "",
+          imageMime: fObj && fObj.mime ? fObj.mime : "",
+          fileText: fObj && fObj.fileText ? fObj.fileText : "",
+          fileName: fObj && fObj.fileName ? fObj.fileName : ""
+        })
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        typing.remove();
+        if (data && data.ok) {
+          addMessage("ai", data.reply, null, data.actions, data.suggestions, data.audioList);
+          chatHistory.push({ role: "user", text: text || "[Người dùng gửi tệp]" });
+          chatHistory.push({ role: "model", text: data.reply });
+        } else {
+          addMessage("ai", "❌ Lỗi AI: " + ((data && data.error) || "Không nhận được phản hồi"));
+        }
+        sendBtn.disabled = false;
+        msgInput.focus();
+      })
+      .catch(function(err) {
+        typing.remove();
+        addMessage("ai", "❌ Lỗi kết nối: " + (err.message || err));
+        sendBtn.disabled = false;
+      });
+    }
+  </script>
+</body>
+</html>
