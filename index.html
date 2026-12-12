@@ -910,9 +910,10 @@
     function syncDaughterUi() {
       const camBtn = document.getElementById("liveCamBtn");
       if (camBtn) camBtn.style.display = daughterMode ? "inline-flex" : "none";
-      if (!daughterMode && typeof closeLiveCameraMode === "function") closeLiveCameraMode();
+      if (!daughterMode && typeof _liveActive !== "undefined" && _liveActive && typeof closeLiveCameraMode === "function") {
+        closeLiveCameraMode();
+      }
     }
-    syncDaughterUi();
 
     function _normPass(s) {
       return String(s || "")
@@ -1780,6 +1781,7 @@
       if (ov) ov.classList.remove("active");
       stopAllSpeech();
     }
+    syncDaughterUi();
   </script>
 </body>
 </html>
