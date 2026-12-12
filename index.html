@@ -910,6 +910,9 @@
     }
 
     let activeRecog = null;
+    let _micKeepAlive = false;
+    let _micSavedText = "";
+
     function toggleVoiceMic() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const micBtn = document.getElementById("micBtn");
@@ -917,44 +920,75 @@
         addMessage("ai", "🎤 Trình duyệt này chưa hỗ trợ nhận diện giọng nói trực tiếp. Bạn có thể dùng nút micro trên bàn phím điện thoại hoặc mở bằng Google Chrome nhé!");
         return;
       }
-      if (activeRecog) {
-        try { activeRecog.stop(); } catch (e) {}
+      if (_micKeepAlive || activeRecog) {
+        _micKeepAlive = false;
+        if (activeRecog) { try { activeRecog.stop(); } catch (e) {} }
         return;
       }
       stopAllSpeech();
       unlockTtsPlayer();
-      const rec = new SR();
-      activeRecog = rec;
-      rec.lang = "vi-VN";
-      rec.interimResults = true;
-      rec.maxAlternatives = 1;
+      _micKeepAlive = true;
+      _micSavedText = msgInput.value.trim();
       micBtn.classList.add("recording");
-      msgInput.placeholder = "🎙️ Đang nghe bạn nói...";
+      msgInput.placeholder = "🔴 Đang nghe... (bấm 🎤 lần nữa để dừng & gửi)";
 
-      let finalTxt = "";
-      rec.onresult = function(ev) {
-        let interim = "";
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          if (ev.results[i].isFinal) finalTxt += ev.results[i][0].transcript + " ";
-          else interim += ev.results[i][0].transcript;
+      function startRecogSession() {
+        if (!_micKeepAlive) return;
+        const rec = new SR();
+        activeRecog = rec;
+        rec.lang = "vi-VN";
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+
+        let sessionFinal = "";
+        rec.onresult = function(ev) {
+          let interim = "";
+          let builtFinal = "";
+          for (let i = 0; i < ev.results.length; i++) {
+            const t = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) builtFinal += t + " ";
+            else interim += t;
+          }
+          sessionFinal = builtFinal;
+          msgInput.value = [_micSavedText, sessionFinal.trim(), interim.trim()].filter(Boolean).join(" ").trim();
+        };
+        rec.onerror = function(ev) {
+          if (ev.error === "no-speech" || ev.error === "aborted") return;
+          _micKeepAlive = false;
+          micBtn.classList.remove("recording");
+          msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
+          activeRecog = null;
+          if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+            addMessage("ai", "🎤 Google Apps Script tự khóa quyền Micro bên trong khung trang web (dù bạn đã cấp quyền trong Chrome).\n\n💡 **Cách nói giọng nói ngay lập tức:**\n- **Trên máy tính Windows:** Bấm vào ô nhập chữ rồi nhấn **`Win + H`** để đọc bằng giọng nói.\n- **Trên điện thoại:** Chạm vào ô nhập chữ rồi bấm nút **Micro (🎙️) trên bàn phím**.\n- Hoặc mở link GitHub Pages riêng (`https://khaipham916.github.io/vtds-ai/`) để bấm 🎤 trực tiếp!");
+          } else {
+            addMessage("ai", "🎤 Lỗi micro (" + ev.error + "). Bạn thử bấm lại 🎤 nhé!");
+          }
+        };
+        rec.onend = function() {
+          activeRecog = null;
+          if (sessionFinal.trim()) {
+            _micSavedText = [_micSavedText, sessionFinal.trim()].filter(Boolean).join(" ").trim();
+          }
+          if (_micKeepAlive) {
+            setTimeout(startRecogSession, 180);
+            return;
+          }
+          micBtn.classList.remove("recording");
+          msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
+          if (msgInput.value.trim()) sendMsg();
+        };
+        try {
+          rec.start();
+        } catch (e) {
+          _micKeepAlive = false;
+          activeRecog = null;
+          micBtn.classList.remove("recording");
+          msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
         }
-        msgInput.value = (finalTxt + interim).trim();
-      };
-      rec.onerror = function(ev) {
-        micBtn.classList.remove("recording");
-        msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
-        activeRecog = null;
-        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-          addMessage("ai", "🎤 Google Apps Script tự khóa quyền Micro bên trong khung trang web (dù bạn đã cấp quyền trong Chrome).\n\n💡 **Cách nói giọng nói ngay lập tức:**\n- **Trên máy tính Windows:** Bấm vào ô nhập chữ rồi nhấn **`Win + H`** để đọc bằng giọng nói.\n- **Trên điện thoại:** Chạm vào ô nhập chữ rồi bấm nút **Micro (🎙️) trên bàn phím**.\n- Hoặc nếu muốn bấm trực tiếp nút 🎤 trên web, hãy chạy bản HTML độc lập (GitHub Pages / file riêng) — mọi dữ liệu vẫn kết nối y nguyên!");
-        }
-      };
-      rec.onend = function() {
-        micBtn.classList.remove("recording");
-        msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
-        activeRecog = null;
-        if (msgInput.value.trim()) sendMsg();
-      };
-      try { rec.start(); } catch (e) { activeRecog = null; micBtn.classList.remove("recording"); }
+      }
+
+      startRecogSession();
     }
 
     function quickAsk(text) {
