@@ -812,6 +812,7 @@
     let _speechState = "idle"; // "idle" | "playing" | "paused"
     let _speechEngine = "";    // "mp3" | "synth"
     let _lastInputFromMic = false;
+    let _usedMicForCurrentInput = false;
 
     if ("speechSynthesis" in window) {
       try {
@@ -1135,6 +1136,7 @@
             else interim += t;
           }
           sessionFinal = builtFinal;
+          _usedMicForCurrentInput = true;
           msgInput.value = [_micSavedText, sessionFinal.trim(), interim.trim()].filter(Boolean).join(" ").trim();
         };
         rec.onerror = function(ev) {
@@ -1195,6 +1197,27 @@
       chatBox.innerHTML = '<div class="msg ai">🎄 Đã xóa lịch sử trò chuyện! Bạn cần tra cứu hoặc dự đoán tàu nào tiếp theo?</div>';
     }
 
+    let _lastKeyDownAt = 0;
+    let _lastPasteAt = 0;
+    let _prevInputLen = 0;
+    msgInput.addEventListener("keydown", function(ev) {
+      if (ev.key && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        _lastKeyDownAt = Date.now();
+      }
+    });
+    msgInput.addEventListener("paste", function() { _lastPasteAt = Date.now(); });
+    msgInput.addEventListener("input", function(ev) {
+      const curLen = msgInput.value.length;
+      const added = curLen - _prevInputLen;
+      _prevInputLen = curLen;
+      if (curLen === 0) { _usedMicForCurrentInput = false; return; }
+      const now = Date.now();
+      if (ev.inputType === "insertDictationResult" ||
+          (added >= 2 && (now - _lastKeyDownAt > 180) && (now - _lastPasteAt > 400))) {
+        _usedMicForCurrentInput = true;
+      }
+    });
+
     function handleKey(e) {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
@@ -1207,21 +1230,35 @@
       const fObj = pendingFile;
       if ((!text && !fObj) || sendBtn.disabled) return;
 
+      // Nếu đang bật Mic mà người dùng bấm nút Gửi / Enter -> dừng Mic và vẫn tính là hỏi bằng Mic
+      if (_micKeepAlive || activeRecog) {
+        _micKeepAlive = false;
+        _usedMicForCurrentInput = true;
+        if (activeRecog) { try { activeRecog.stop(); } catch (err) {} activeRecog = null; }
+        const mb = document.getElementById("micBtn");
+        if (mb) mb.classList.remove("recording");
+        msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
+      }
+
       const cmd = text.toLowerCase();
       if (cmd === "/tet" || cmd === "/he" || cmd === "/thu" || cmd === "/dong") {
         const map = { "/tet": "tet", "/he": "summer", "/thu": "autumn", "/dong": "winter" };
         applySeasonTheme(map[cmd]);
         msgInput.value = "";
+      _prevInputLen = 0;
+        _usedMicForCurrentInput = false;
         addMessage("ai", "🎨 Đã chuyển sang giao diện **" + cmd.toUpperCase() + "** để bạn xem thử!");
         return;
       }
 
-      const fromMic = _lastInputFromMic;
+      const fromMic = _lastInputFromMic || _usedMicForCurrentInput;
       _lastInputFromMic = false;
+      _usedMicForCurrentInput = false;
 
       burstSparkles(e);
       unlockTtsPlayer();
       msgInput.value = "";
+      _prevInputLen = 0;
       clearSelectedImage();
       addMessage("user", text || ("📎 [" + (fObj ? fObj.fileName : "Tệp") + "]"), fObj ? fObj.dataUrl : null);
       sendBtn.disabled = true;
