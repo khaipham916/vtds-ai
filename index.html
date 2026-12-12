@@ -908,6 +908,13 @@
       _speechEngine = "mp3";
       _setSpeechUiState("playing", btnEl);
       _ttsPlayer.src = audioList[idx];
+      // Điều chỉnh cao độ thanh & trong như giọng bé gái dễ thương
+      try {
+        _ttsPlayer.preservesPitch = false;
+        _ttsPlayer.mozPreservesPitch = false;
+        _ttsPlayer.webkitPreservesPitch = false;
+        _ttsPlayer.playbackRate = 1.18;
+      } catch (e) {}
       _ttsPlayer.onended = function() { _playDataAudioList(audioList, idx + 1, btnEl); };
       _ttsPlayer.onerror = function() { _playDataAudioList(audioList, idx + 1, btnEl); };
       const p = _ttsPlayer.play();
@@ -940,8 +947,8 @@
         const utt = new SpeechSynthesisUtterance(clean);
         utt.lang = "vi-VN";
         utt.voice = viFemale;
-        utt.rate = 1.04;
-        utt.pitch = 1.05;
+        utt.rate = 1.06;
+        utt.pitch = 1.48;
         _speechEngine = "synth";
         _setSpeechUiState("playing", btnEl);
         utt.onend = function() { _setSpeechUiState("idle", btnEl); };
