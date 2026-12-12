@@ -912,21 +912,136 @@
     let activeRecog = null;
     let _micKeepAlive = false;
     let _micSavedText = "";
+    let _activeRecorder = null;
+    let _activeStream = null;
+    let _preferMediaRecorder = false;
+
+    function _stopMediaStream() {
+      if (_activeStream) {
+        try { _activeStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
+        _activeStream = null;
+      }
+    }
+
+    function sendAudioMessage(base64, mimeType) {
+      unlockTtsPlayer();
+      const userBubble = addMessage("user", "🎙️ [Tin nhắn thoại]");
+      sendBtn.disabled = true;
+
+      const typing = document.createElement("div");
+      typing.className = "typing";
+      typing.textContent = "🎙️ AI đang nghe & xử lý giọng nói...";
+      chatBox.appendChild(typing);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      fetch(WEB_APP_URL, {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          message: "",
+          history: chatHistory,
+          wantAudio: autoSpeak,
+          imageBase64: base64,
+          imageMime: mimeType || "audio/webm",
+          fileName: "voice.webm"
+        })
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        typing.remove();
+        if (data && data.ok) {
+          if (data.transcript && userBubble) {
+            userBubble.innerHTML = "";
+            userBubble.textContent = "🎙️ " + data.transcript;
+          }
+          addMessage("ai", data.reply, null, data.actions, data.suggestions, data.audioList);
+          chatHistory.push({ role: "user", text: data.transcript || "[Người dùng nói qua Mic]" });
+          chatHistory.push({ role: "model", text: data.reply });
+        } else {
+          addMessage("ai", "❌ Lỗi AI: " + ((data && data.error) || "Không xử lý được âm thanh"));
+        }
+        sendBtn.disabled = false;
+        msgInput.focus();
+      })
+      .catch(function(err) {
+        typing.remove();
+        addMessage("ai", "❌ Lỗi kết nối: " + (err.message || err));
+        sendBtn.disabled = false;
+      });
+    }
+
+    function startMediaRecorderFallback() {
+      const micBtn = document.getElementById("micBtn");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+        addMessage("ai", "🎤 Trình duyệt này không hỗ trợ ghi âm trực tiếp. Bạn hãy bấm nút Micro trên bàn phím điện thoại hoặc mở bằng Google Chrome nhé!");
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+        _activeStream = stream;
+        const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
+                   : MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm"
+                   : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "";
+        const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        _activeRecorder = rec;
+        const chunks = [];
+
+        rec.ondataavailable = function(ev) {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+        rec.onstop = function() {
+          _stopMediaStream();
+          _activeRecorder = null;
+          micBtn.classList.remove("recording");
+          msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
+          if (!chunks.length) return;
+          const outMime = (rec.mimeType || mime || "audio/webm").split(";")[0];
+          const blob = new Blob(chunks, { type: outMime });
+          const reader = new FileReader();
+          reader.onload = function() {
+            const res = String(reader.result || "");
+            const idx = res.indexOf(",");
+            if (idx > 0) sendAudioMessage(res.slice(idx + 1), outMime);
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        micBtn.classList.add("recording");
+        msgInput.placeholder = "🔴 Đang ghi âm... (bấm 🎤 lần nữa để dừng & gửi)";
+        rec.start();
+      }).catch(function(err) {
+        _stopMediaStream();
+        micBtn.classList.remove("recording");
+        msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
+        addMessage("ai", "🎤 Không mở được Micro (" + (err && err.message ? err.message : err) + "). Nếu bạn đang mở trên Google Apps Script, hãy dùng bản GitHub Pages (`https://khaipham916.github.io/vtds-ai/`) hoặc dùng Win+H / Mic bàn phím nhé!");
+      });
+    }
 
     function toggleVoiceMic() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const micBtn = document.getElementById("micBtn");
-      if (!SR) {
-        addMessage("ai", "🎤 Trình duyệt này chưa hỗ trợ nhận diện giọng nói trực tiếp. Bạn có thể dùng nút micro trên bàn phím điện thoại hoặc mở bằng Google Chrome nhé!");
+
+      // Nếu đang ghi âm bằng MediaRecorder -> bấm lần 2 để dừng và gửi
+      if (_activeRecorder && _activeRecorder.state !== "inactive") {
+        try { _activeRecorder.stop(); } catch (e) { _stopMediaStream(); _activeRecorder = null; }
         return;
       }
+
+      // Nếu đang nghe bằng SpeechRecognition -> bấm lần 2 để dừng và gửi
       if (_micKeepAlive || activeRecog) {
         _micKeepAlive = false;
         if (activeRecog) { try { activeRecog.stop(); } catch (e) {} }
         return;
       }
+
       stopAllSpeech();
       unlockTtsPlayer();
+
+      if (_preferMediaRecorder || !SR) {
+        startMediaRecorderFallback();
+        return;
+      }
+
       _micKeepAlive = true;
       _micSavedText = msgInput.value.trim();
       micBtn.classList.add("recording");
@@ -959,6 +1074,13 @@
           micBtn.classList.remove("recording");
           msgInput.placeholder = "Hỏi tàu, bấm 🎤 để nói, hoặc gõ /tet /he /thu /dong...";
           activeRecog = null;
+
+          // Trình duyệt Chromium nhúng (Antigravity/Brave...) thường báo "network" với SpeechRecognition -> tự chuyển sang ghi âm trực tiếp gửi Gemini!
+          if (ev.error === "network") {
+            _preferMediaRecorder = true;
+            startMediaRecorderFallback();
+            return;
+          }
           if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
             addMessage("ai", "🎤 Google Apps Script tự khóa quyền Micro bên trong khung trang web (dù bạn đã cấp quyền trong Chrome).\n\n💡 **Cách nói giọng nói ngay lập tức:**\n- **Trên máy tính Windows:** Bấm vào ô nhập chữ rồi nhấn **`Win + H`** để đọc bằng giọng nói.\n- **Trên điện thoại:** Chạm vào ô nhập chữ rồi bấm nút **Micro (🎙️) trên bàn phím**.\n- Hoặc mở link GitHub Pages riêng (`https://khaipham916.github.io/vtds-ai/`) để bấm 🎤 trực tiếp!");
           } else {
