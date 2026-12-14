@@ -8,11 +8,13 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+    }
     body {
-      margin: 0; padding: 0;
+      position: fixed; inset: 0;
       background: radial-gradient(circle at 82% 16%, #1e4278 0%, #0f2447 45%, #071327 100%);
-      display: flex; flex-direction: column; height: 100vh; color: #f8fafc;
-      overflow: hidden; position: relative;
+      display: flex; flex-direction: column; color: #f8fafc;
     }
 
     /* Cực quang & Trăng tròn mùa đông phía sau toàn khung chat */
@@ -101,10 +103,10 @@
 
     /* Header Noel sang trọng */
     .header {
-      position: relative;
+      position: relative; flex-shrink: 0;
       background: linear-gradient(135deg, rgba(127, 29, 29, 0.95) 0%, rgba(185, 28, 28, 0.93) 50%, rgba(20, 83, 45, 0.95) 100%);
-      color: #fff; padding: 11px 14px;
-      display: flex; align-items: center; justify-content: space-between;
+      color: #fff; padding: 9px 12px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
       z-index: 15;
     }
@@ -124,6 +126,7 @@
 
     /* Dây đèn LED Giáng Sinh nhấp nháy */
     .lights-bar {
+      flex-shrink: 0;
       display: flex; justify-content: space-around; align-items: center;
       background: rgba(15, 61, 34, 0.96); padding: 4px 8px;
       border-bottom: 1.5px solid rgba(251, 191, 36, 0.7);
@@ -151,11 +154,12 @@
 
     /* Thanh gợi ý nhanh kiểu kính mờ mùa đông */
     .quick-bar {
-      padding: 8px 10px;
+      flex-shrink: 0;
+      padding: 6px 8px;
       background: rgba(11, 26, 51, 0.55);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid rgba(254, 243, 199, 0.16);
-      display: flex; flex-wrap: wrap; gap: 6px; z-index: 12;
+      display: flex; flex-wrap: wrap; gap: 5px; z-index: 12;
     }
     .chip {
       background: rgba(255, 255, 255, 0.14);
@@ -169,7 +173,8 @@
 
     /* Khung hội thoại trong suốt nhìn thấy trời đêm, tuyết rơi & đoàn tàu */
     .chat-box {
-      flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
       position: relative; z-index: 10;
     }
     .msg {
@@ -212,17 +217,26 @@
 
     /* Thanh nhập liệu kính mờ Noel */
     .input-bar {
-      padding: 10px;
-      background: rgba(7, 19, 39, 0.88);
+      flex-shrink: 0;
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+      background: rgba(7, 19, 39, 0.92);
       backdrop-filter: blur(10px);
       border-top: 2px solid rgba(251, 191, 36, 0.55);
-      display: flex; gap: 8px; align-items: flex-end; z-index: 15;
+      display: flex; gap: 6px; align-items: flex-end; z-index: 20; width: 100%;
     }
     textarea {
-      flex: 1; resize: none;
+      flex: 1; min-width: 0; resize: none;
       background: rgba(255, 255, 255, 0.95); color: #111827;
       border: 1.5px solid rgba(251, 191, 36, 0.6); border-radius: 12px;
-      padding: 8px 11px; font-size: 13px; max-height: 90px; outline: none; font-family: inherit;
+      padding: 8px 10px; font-size: 13px; max-height: 90px; outline: none; font-family: inherit;
+    }
+    @media (max-width: 480px) {
+      .header h3 { font-size: 13.5px; }
+      .header span { font-size: 10px; }
+      .clear-btn { padding: 4px 7px; font-size: 10.5px; }
+      .chip { padding: 3px 8px; font-size: 10.5px; }
+      .img-btn { padding: 7px 8px; font-size: 14px; }
+      .send-btn { padding: 8px 11px; font-size: 12px; }
     }
     textarea:focus {
       border-color: #f59e0b;
@@ -893,7 +907,7 @@
       }
 
       chatBox.scrollTop = chatBox.scrollHeight;
-      if (role === "ai" && shouldAutoSpeak(!!fromMic)) speakText(text, div.querySelector(".speak-btn"), audioList);
+      if (role === "ai" && !window._restoringHistory && shouldAutoSpeak(!!fromMic)) speakText(text, div.querySelector(".speak-btn"), audioList);
       return div;
     }
 
@@ -941,7 +955,9 @@
     }
     syncVoiceBtn();
 
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbya8dhvFv5qlJLedmxG3ixqZGuIbnhHK73KWHKI5GF7JDCWspVhUq8diNoiOeNesdhk/exec";
+    const WEB_APP_URL = (location.hostname === "127.0.0.1" || location.hostname === "localhost")
+      ? "/api"
+      : "https://script.google.com/macros/s/AKfycbya8dhvFv5qlJLedmxG3ixqZGuIbnhHK73KWHKI5GF7JDCWspVhUq8diNoiOeNesdhk/exec";
     const _ttsPlayer = new Audio();
     let _ttsUnlocked = false;
     let _audioQueueStop = false;
@@ -1162,7 +1178,7 @@
         body: JSON.stringify({
           message: "",
           history: chatHistory,
-          wantAudio: shouldAutoSpeak(true),
+          wantAudio: false,
           daughterMode: daughterMode,
           imageBase64: base64,
           imageMime: mimeType || "audio/webm",
@@ -1352,6 +1368,22 @@
     function clearChat() {
       chatHistory = [];
       chatBox.innerHTML = '<div class="msg ai">🎄 Đã xóa lịch sử trò chuyện! Bạn cần tra cứu hoặc dự đoán tàu nào tiếp theo?</div>';
+      if (WEB_APP_URL === "/api") {
+        fetch("/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "clear_history" }) }).catch(function() {});
+      }
+    }
+
+    if (WEB_APP_URL === "/api") {
+      fetch("/api/state").then(function(r) { return r.json(); }).then(function(st) {
+        if (st && st.ok && Array.isArray(st.history) && st.history.length > 0) {
+          chatHistory = st.history.slice(-40);
+          window._restoringHistory = true;
+          chatHistory.forEach(function(item) {
+            addMessage(item.role === "user" ? "user" : "ai", item.text || "");
+          });
+          window._restoringHistory = false;
+        }
+      }).catch(function() {});
     }
 
     let _lastKeyDownAt = 0;
@@ -1457,7 +1489,7 @@
         body: JSON.stringify({
           message: text,
           history: chatHistory,
-          wantAudio: shouldAutoSpeak(fromMic),
+          wantAudio: false,
           daughterMode: daughterMode,
           imageBase64: fObj && fObj.base64 ? fObj.base64 : "",
           imageMime: fObj && fObj.mime ? fObj.mime : "",
@@ -1564,7 +1596,7 @@
         ? {
             message: "",
             history: chatHistory,
-            wantAudio: !_liveMuted,
+            wantAudio: false,
             daughterMode: true,
             liveMode: true,
             imageBase64: audioBase64,
@@ -1575,7 +1607,7 @@
         : {
             message: text,
             history: chatHistory,
-            wantAudio: !_liveMuted,
+            wantAudio: false,
             daughterMode: true,
             liveMode: true,
             imageBase64: frameB64,
